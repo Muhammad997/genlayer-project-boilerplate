@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GenShop Studio — Live Testnet</title>
+<style>
+body{font-family:system-ui;max-width:680px;margin:32px auto;padding:0 16px;background:#0b0f14;color:#e8eef4}
+.card{background:#141b24;border:1px solid #26313f;border-radius:14px;padding:18px;margin:14px 0}
+input,button{width:100%;padding:11px;margin:6px 0;border-radius:9px;border:1px solid #334154;background:#0f151d;color:#e8eef4;box-sizing:border-box}
+button{background:#f59e0b;color:#111;font-weight:700;border:0;cursor:pointer}
+button.secondary{background:#26313f;color:#e8eef4}
+.note{color:#93a4b5;font-size:13px;line-height:1.5} code{word-break:break-all} #st{white-space:pre-wrap}
+</style></head><body>
+<h1>GenShop Studio</h1>
+<p class="note">Live di GenLayer Studio testnet (chain 61999). Upload video produk, daftarkan on-chain, reward dibagi proporsional dari pool nyata. Test token gratis, bukan dana asli, tidak ada janji penghasilan tetap.</p>
+<div class="card">
+<b>Kontrak GenShopRewards</b><br><code id="addr">0x6819Bc1aF443B34Fb511568c52D6ad6140A2e459</code>
+<p class="note">Kontrak lama 0xB7C8…23a7c tidak ditemukan di Studio (deploy awal gagal eksekusi), jadi frontend memakai redeploy yang terverifikasi SUCCESS.</p>
+<button id="connect">Connect Wallet</button>
+<p id="wallet" class="note">Wallet belum terhubung. Baca allocation tetap bisa tanpa wallet.</p>
+</div>
+<div class="card"><h3>Daftarkan Video</h3>
+<label>Video ID<input id="vid" placeholder="mis. review-sepatu-1"></label>
+<label>Judul<input id="title" placeholder="Review produk..."></label>
+<label>URL video (https)<input id="url" placeholder="https://..."></label>
+<label>File video (pratinjau lokal, yang on-chain URL-nya)<input id="file" type="file" accept="video/*"></label>
+<button id="register">Register On-Chain</button></div>
+<div class="card"><h3>Cek Video &amp; Allocation</h3>
+<label>Video ID<input id="qvid" value="demo-1"></label>
+<button id="check" class="secondary">Cek Allocation</button>
+<p id="out" class="note"></p></div>
+<p id="st" class="note"></p>
+<script type="module">
+import { createClient } from "https://esm.sh/genlayer-js@2.2.1";
+import { studionet } from "https://esm.sh/genlayer-js@2.2.1/chains";
+const CONTRACT = "0x6819Bc1aF443B34Fb511568c52D6ad6140A2e459";
+const readClient = createClient({ chain: studionet });
+let account = null, writeClient = null;
+const st = (t) => document.getElementById("st").textContent = t;
+document.getElementById("connect").onclick = async () => {
+  if (!window.ethereum) return st("Wallet browser tidak ditemukan. Install MetaMask lalu coba lagi.");
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  account = accounts[0];
+  writeClient = createClient({ chain: studionet, account, provider: window.ethereum });
+  try { await writeClient.connect("studionet"); } catch (e) { /* wallet may already be on studionet */ }
+  document.getElementById("wallet").textContent = "Terhubung: " + account;
+  st("Wallet terhubung ke Studio testnet.");
+};
+document.getElementById("register").onclick = async () => {
+  if (!writeClient) return st("Connect wallet dulu.");
+  const vid = document.getElementById("vid").value.trim();
+  const title = document.getElementById("title").value.trim();
+  const url = document.getElementById("url").value.trim();
+  if (!vid || !title || !url.startsWith("https://")) return st("Isi Video ID, judul, dan URL https.");
+  try {
+    st("Mengirim register_video, approve di wallet...");
+    const est = await writeClient.estimateTransactionFees();
+    const hash = await writeClient.writeContract({ address: CONTRACT, functionName: "register_video", args: [vid, title, url], value: 0n, fees: { distribution: est.distribution, feeValue: est.feeValue } });
+    st("Tx: " + hash + "\nMenunggu finalisasi...");
+    await writeClient.waitForTransactionReceipt({ hash, waitUntil: "finalized", retries: 60, interval: 5000 });
+    document.getElementById("qvid").value = vid;
+    st("Video terdaftar on-chain. Tx: " + hash);
+  } catch (e) { st("Gagal: " + (e.message || e)); }
+};
+document.getElementById("check").onclick = async () => {
+  const vid = document.getElementById("qvid").value.trim();
+  const out = document.getElementById("out");
+  try {
+    const video = await readClient.readContract({ address: CONTRACT, functionName: "get_video", args: [vid] });
+    const alloc = await readClient.readContract({ address: CONTRACT, functionName: "allocation", args: [vid] });
+    out.textContent = "Video: " + video + "\nAllocation: " + String(alloc) + " (0 sampai direview & skor masuk)";
+  } catch (e) { out.textContent = "Tidak ditemukan / gagal baca: " + (e.message || e); }
+};
+</script></body></html>

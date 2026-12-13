@@ -1,16 +1,16 @@
-# { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
-# GenShop Studio — Intelligent Contract reward pool prototipe.
-# Reward proporsional dari pool nyata berdasarkan skor kualitas + views
-# terverifikasi. TIDAK ada janji token/APY tetap. Pool menipis -> reward turun.
-from genlayer import *
+# v0.4.0
+# { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
+
+import genlayer as gl
+from genlayer.types import *
 import json
 
 
-class GenShopRewards(gl.Contract):
+class GenShopRewards(gl.contract.Contract):
     pool: u256
     total_score: u256
-    videos: TreeMap[str, str]  # video_id -> JSON metadata
-    claimed: TreeMap[str, bool]
+    videos: gl.storage.TreeMap[str, str]  # video_id -> JSON metadata
+    claimed: gl.storage.TreeMap[str, bool]
 
     def __init__(self, initial_pool: int):
         self.pool = u256(initial_pool)
